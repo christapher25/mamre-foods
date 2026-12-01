@@ -2,7 +2,7 @@ package com.mamre.billing.domain.security
 
 /**
  * Wrong PINs in a row and the running delay. The delay is stored as its length ([delayMs]) with the monotonic reading and boot
- * it was written at, plus the wall-clock deadline ([lockedUntilMs], epoch ms). Kept in the settings table (Doc 2 s6).
+ * it was written at, plus the wall-clock deadline ([lockedUntilMs], epoch ms). Kept per account in the users table (Doc 2 s6, B8).
  */
 data class PinLockState(
     val failCount: Int = 0,
@@ -35,10 +35,7 @@ object PinLockout {
     }
 
     fun remainingMs(state: PinLockState, now: PinTime): Long {
-        if (state.delayMs <= 0L) {
-            // Only a wall deadline is stored (written by an older build): it counts, but never for more than the longest delay.
-            return if (state.lockedUntilMs > 0) (state.lockedUntilMs - now.wallMs).coerceIn(0L, MAX_DELAY_MS) else 0L
-        }
+        if (state.delayMs <= 0L) return 0L // no stored delay means no delay, whatever lockedUntilMs holds (C3)
         val delay = minOf(state.delayMs, MAX_DELAY_MS)
         val sameBoot = state.bootId == now.bootId && now.monoMs >= state.monoAtMs
         if (sameBoot) return maxOf(0L, delay - (now.monoMs - state.monoAtMs))
