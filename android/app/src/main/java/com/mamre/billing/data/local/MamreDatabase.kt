@@ -11,9 +11,8 @@ import java.time.LocalDate
 /**
  * The one database of version 1 (Doc 2 s5.1), file mamre.db. The schema is exported to android/app/schemas.
  *
- * Until the first signed release (gate L6) version 1 may be edited in place: re-export the schema and clear the
- * app data of the test devices. From the first signed release version 1 is FROZEN and every change is a written,
- * tested migration added to [MIGRATIONS] (Doc 2 I-15). There is no destructive migration, ever.
+ * Version 1 is FROZEN since C3 (owner decision 2 Dec 2026): every change is version 2 or later with a written, tested
+ * migration added to [MIGRATIONS] (Doc 2 I-15), and SchemaFreezeTest guards it. There is no destructive migration, ever.
  */
 @Database(
     entities = [

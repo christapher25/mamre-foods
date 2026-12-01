@@ -94,6 +94,13 @@ class PinCoreTest {
         assertEquals(200_000L, PinLockout.remainingMs(writtenAtBootStart, sameBoot)) // the wall clock moved forward: no effect
     }
 
+    // C3: delayMs <= 0 means no delay, whatever lockedUntilMs holds (DECISIONS 2026-12-02).
+    @Test fun aWallDeadlineWithoutAStoredDelayIsNoDelay() {
+        val state = PinLockState(failCount = 5, lockedUntilMs = 1_000_000 + tenMinutes, delayMs = 0)
+        assertEquals(0L, PinLockout.remainingMs(state, PinTime(wallMs = 1_000_000, monoMs = 5_000, bootId = "b")))
+        assertEquals(0L, PinLockout.remainingMs(state, PinTime(wallMs = 1_000_000, monoMs = 5_000, bootId = "other")))
+    }
+
     // ---------------------------------------------------------------- the lock after inactivity (a fixed clock)
 
     private class TestClock : MonotonicClock {
