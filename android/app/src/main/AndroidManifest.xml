@@ -9,6 +9,7 @@
         android:maxSdkVersion="30" />
 
     <queries>
+        <package android:name="net.nyx.printerservice" />
         <package android:name="woyou.aidlservice.jiuiv5" />
         <package android:name="com.sunmi.printerhelper" />
         <package android:name="com.imin.printerservice" />

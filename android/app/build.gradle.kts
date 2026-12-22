@@ -49,6 +49,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // gradlew assembleDebug -PnoDemo makes a test copy that starts empty, like the release. Only src/debug reads this.
+            val sampleData = !providers.gradleProperty("noDemo").isPresent
+            buildConfigField("boolean", "DEMO_DATA", sampleData.toString())
+        }
         release {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("mamreRelease")
             buildConfigField("boolean", "SHOW_ANALYTICS", "false")

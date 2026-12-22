@@ -82,6 +82,14 @@ fun ReceiptContent(
                     color = MamreTheme.extra.success,
                 )
                 is PrintStatus.Failed -> AppCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                    // What to do about it (paper out, cover open), when the printer said so.
+                    if (status.reason != PRINTER_NOT_READY) {
+                        Text(
+                            status.reason,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     Text(
                         PRINTER_NOT_READY,
                         style = MaterialTheme.typography.bodyMedium,

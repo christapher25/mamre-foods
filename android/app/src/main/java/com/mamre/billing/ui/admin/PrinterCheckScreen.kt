@@ -24,16 +24,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.mamre.billing.data.repo.SettingsRepository
-import com.mamre.billing.print.AndroidPrintDriver
-import com.mamre.billing.print.BluetoothEscPosDriver
 import com.mamre.billing.print.BluetoothPermissionGate
+import com.mamre.billing.print.PaperWidth
+import com.mamre.billing.print.PaperWidthStore
 import com.mamre.billing.print.PrintDocument
 import com.mamre.billing.print.PrintResult
 import com.mamre.billing.print.PrinterCheckInfo
+import com.mamre.billing.print.PrinterDrivers
 import com.mamre.billing.print.ReceiptPrinter
 import com.mamre.billing.print.RECEIPT_WIDTH
 import com.mamre.billing.print.SettingsPrinterMethodStore
-import com.mamre.billing.print.SunmiServiceDriver
 import com.mamre.billing.print.isPrinterPackage
 import com.mamre.billing.print.printerReportOf
 import com.mamre.billing.print.wrapTo32
@@ -51,7 +51,11 @@ import kotlinx.coroutines.launch
 
 // Admin > Settings > Printer check (Doc 4 s5, A1 item 6): what this phone offers for printing, text only, no network.
 
-data class PrinterCheckUi(val report: List<String> = emptyList(), val message: String? = null)
+data class PrinterCheckUi(
+    val report: List<String> = emptyList(),
+    val message: String? = null,
+    val paper: PaperWidth = PaperWidth.MM_80,
+)
 
 @HiltViewModel
 class PrinterCheckViewModel @Inject constructor(
@@ -59,7 +63,10 @@ class PrinterCheckViewModel @Inject constructor(
     private val printer: ReceiptPrinter,
     private val settings: SettingsRepository,
     private val gate: BluetoothPermissionGate,
+    private val drivers: PrinterDrivers,
 ) : ViewModel() {
+    private val paper = PaperWidthStore(settings)
+
     private val _ui = MutableStateFlow(PrinterCheckUi())
     val ui: StateFlow<PrinterCheckUi> = _ui
 
@@ -68,7 +75,15 @@ class PrinterCheckViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { _ui.value = _ui.value.copy(report = printerReportOf(collect())) }
+        viewModelScope.launch { _ui.value = _ui.value.copy(report = printerReportOf(collect()), paper = paper.get()) }
+    }
+
+    /** Switches between the two rolls the maker supports; the next print uses it. */
+    fun switchPaper() {
+        viewModelScope.launch {
+            paper.set(paper.get().other())
+            refresh()
+        }
     }
 
     /** Runs the whole chain with the report as the bill; the 32-column ruler shows whether the paper width is right. */
@@ -119,9 +134,10 @@ class PrinterCheckViewModel @Inject constructor(
             },
             printServices = services.distinct().sorted(),
             printerPackages = packages,
-            driverAvailability = listOf(SunmiServiceDriver(context), BluetoothEscPosDriver(context, gate), AndroidPrintDriver(context))
-                .map { it.name to it.isAvailable() },
+            driverAvailability = drivers.all.map { it.name to it.isAvailable() },
             savedMethod = SettingsPrinterMethodStore(settings).saved(),
+            paperWidth = paper.get().label,
+            lastProblem = drivers.lastProblem,
         )
     }
 }
@@ -142,6 +158,7 @@ fun PrinterCheckScreen(onBack: () -> Unit, viewModel: PrinterCheckViewModel = hi
             }
             ui.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             PrimaryButton("Print test page", onClick = viewModel::printTestPage)
+            SecondaryButton("Paper is ${ui.paper.label}. Change to ${ui.paper.other().label}", onClick = viewModel::switchPaper)
             SecondaryButton("Share report", onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, viewModel.shareText())
                 context.startActivity(Intent.createChooser(send, "Share report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

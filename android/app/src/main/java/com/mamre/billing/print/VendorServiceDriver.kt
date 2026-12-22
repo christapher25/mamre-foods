@@ -16,14 +16,14 @@ private const val BIND_TIMEOUT_MS = 4_000L
 private const val PRINT_TIMEOUT_MS = 10_000L
 
 /**
- * A1 item 2a: a built-in printer reached through its maker's own service. This base binds the service, hands the receipt as
- * ESC/POS bytes and waits for the answer. A3 adds another vendor as one more small subclass.
+ * A1 item 2a: a built-in printer reached through its maker's own service. This base binds the service, hands over the receipt
+ * and waits for the answer. Each maker is one small subclass.
  */
 abstract class VendorServiceDriver(private val context: Context) : PrinterDriver {
     protected abstract val servicePackage: String
     protected abstract val serviceAction: String
 
-    protected abstract suspend fun sendBytes(binder: IBinder, bytes: ByteArray): PrintResult
+    protected abstract suspend fun send(binder: IBinder, doc: PrintDocument): PrintResult
 
     override fun isAvailable(): Boolean =
         try {
@@ -46,7 +46,7 @@ abstract class VendorServiceDriver(private val context: Context) : PrinterDriver
         if (!context.bindService(intent, connection, Context.BIND_AUTO_CREATE)) return PrintResult.Failed("Printer service not found")
         return try {
             val binder = withTimeout(BIND_TIMEOUT_MS) { bound.await() }
-            sendBytes(binder, EscPos.encode(doc.lines))
+            send(binder, doc)
         } catch (e: TimeoutCancellationException) {
             PrintResult.Failed("Printer service did not answer")
         } catch (e: android.os.RemoteException) {
@@ -63,10 +63,10 @@ class SunmiServiceDriver(context: Context) : VendorServiceDriver(context) {
     override val servicePackage = "woyou.aidlservice.jiuiv5"
     override val serviceAction = "woyou.aidlservice.jiuiv5.IWoyouService"
 
-    override suspend fun sendBytes(binder: IBinder, bytes: ByteArray): PrintResult {
+    override suspend fun send(binder: IBinder, doc: PrintDocument): PrintResult {
         val service = IWoyouService.Stub.asInterface(binder)
         return runSunmiPrint(
-            bytes,
+            EscPos.encode(doc.lines),
             init = { service.printerInit(it) },
             send = { data, callback -> service.sendRAWData(data, callback) },
         )

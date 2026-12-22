@@ -1,5 +1,6 @@
 package com.mamre.billing.data.demo
 
+import com.mamre.billing.BuildConfig
 import com.mamre.billing.data.admin.SeedIds
 import com.mamre.billing.data.admin.AdminSeed
 import com.mamre.billing.data.local.MamreDatabase
@@ -55,6 +56,8 @@ import javax.inject.Inject
  */
 class DemoSeeder @Inject constructor(private val db: MamreDatabase) : StartupTask {
     override suspend fun run() {
+        // gradlew assembleDebug -PnoDemo: a test copy for a real phone, empty like the release (no sample data, no demo accounts).
+        if (!BuildConfig.DEMO_DATA) return
         if (db.settingDao().get(SEEDED_KEY) != null) return
         val zone = ZoneId.systemDefault()
         seed(LocalDate.now(), zone, until = LocalDateTime.now(zone))

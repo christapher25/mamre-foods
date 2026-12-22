@@ -23,6 +23,12 @@ interface PrinterDriver {
     suspend fun print(doc: PrintDocument): PrintResult
 }
 
+/** The drivers of this build in the order they are tried; the printer and the Printer check screen share this one list. */
+class PrinterDrivers(val all: List<PrinterDriver>) {
+    /** Which driver failed last since the app opened and why, for the Printer check report. */
+    @Volatile var lastProblem: String? = null
+}
+
 /** Reads and writes the setting printer_method (settings table, no schema change). */
 interface PrinterMethodStore {
     suspend fun saved(): String?
@@ -33,21 +39,33 @@ interface PrinterMethodStore {
 /**
  * Doc 4 s5: tries the drivers in order, remembers the first that works, and uses it first next time. When the remembered one
  * fails the whole chain runs once more and the new winner is saved. When all fail the result is [PRINTER_NOT_READY]; the
- * bill was saved before printing, so nothing is lost.
+ * bill was saved before printing, so nothing is lost. A printer that was found but needs a person (paper out, cover open) ends
+ * the chain with that reason: opening the system print dialog then would only confuse.
  */
-class PrinterChain(private val drivers: List<PrinterDriver>, private val store: PrinterMethodStore) : ReceiptPrinter {
+class PrinterChain(
+    private val drivers: List<PrinterDriver>,
+    private val store: PrinterMethodStore,
+    private val onProblem: (String) -> Unit = {},
+) : ReceiptPrinter {
     override suspend fun print(doc: PrintDocument): PrintResult {
         val saved = store.saved()?.let { name -> drivers.firstOrNull { it.name == name } }
-        if (saved != null && saved.isAvailable() && attempt(saved, doc) == PrintResult.Sent) return PrintResult.Sent
+        if (saved != null && saved.isAvailable()) {
+            val result = attempt(saved, doc)
+            if (result == PrintResult.Sent || result.needsPerson()) return result
+        }
         for (driver in drivers) {
             if (!driver.isAvailable()) continue
-            if (attempt(driver, doc) == PrintResult.Sent) {
+            val result = attempt(driver, doc)
+            if (result.needsPerson()) return result
+            if (result == PrintResult.Sent) {
                 if (driver.rememberable) store.save(driver.name)
                 return PrintResult.Sent
             }
         }
         return PrintResult.Failed(PRINTER_NOT_READY)
     }
+
+    private fun PrintResult.needsPerson() = this is PrintResult.Failed && needsPerson
 
     private suspend fun attempt(driver: PrinterDriver, doc: PrintDocument): PrintResult =
         try {
@@ -56,7 +74,8 @@ class PrinterChain(private val drivers: List<PrinterDriver>, private val store: 
             throw e
         } catch (e: IOException) {
             PrintResult.Failed(e.message ?: "Printer error")
-        } catch (e: SecurityException) {
-            PrintResult.Failed(e.message ?: "Permission denied")
-        }
+        } catch (e: RuntimeException) {
+            // A driver bug or a refusal by the phone (a SecurityException is one) must never close the app: the next driver is tried.
+            PrintResult.Failed(e.message ?: "Printer error")
+        }.also { if (it is PrintResult.Failed) onProblem("${driver.name}: ${it.reason}") }
 }
