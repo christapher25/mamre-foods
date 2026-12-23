@@ -297,11 +297,18 @@ class ExportCoreTest {
 
     @Test fun noExcelSheetHoldsPasswordData() = runBlocking {
         val w = fullWorld()
+        // A real account: the seeded ones hold the placeholder "x", which is in every file.
+        val users = com.mamre.billing.data.repo.UsersRepository(w.db.userDao())
+        com.mamre.billing.domain.usecase.AddSalesman(w.unitOfWork, users, w.changeLog, w.clock)("Ravi Nair", "ravi", "ravi-s3cret-pw", "ravi-s3cret-pw")
+        val row = users.byUsername("ravi")!!
         val bytes = xlsxBytes(ExportBuilder(w.db, w.clock).build().sheets)
-        val text = ZipInputStream(bytes.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { String(zip.readBytes(), Charsets.UTF_8) }.toList() }.joinToString()
-        assertTrue(text.contains("MAM-") && !text.contains("password", ignoreCase = true))
-        w.db.openHelper.readableDatabase.query("SELECT password_hash, password_salt FROM users").use {
-            while (it.moveToNext()) assertFalse(text.contains(it.getString(0)) || text.contains(it.getString(1)))
+        val text = ZipInputStream(bytes.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.map { String(zip.readBytes(), Charsets.UTF_8) }.toList()
+        }.joinToString()
+        assertTrue("the bills are in the file", text.contains("Bill no") && text.contains("Mamre Fresh Chapathi"))
+        for (needle in listOf(row.passwordHash, row.passwordSalt, "pbkdf2", "password", "ravi-s3cret-pw")) {
+            assertTrue(needle.length > 5)
+            assertFalse("the Excel file contains $needle", text.contains(needle, ignoreCase = true))
         }
     }
 
