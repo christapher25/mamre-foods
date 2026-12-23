@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 to 11: the database only, and only when the copy is encrypted (the phone has a screen lock). -->
+<full-backup-content>
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
+</full-backup-content>

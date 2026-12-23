@@ -5,10 +5,16 @@ import com.mamre.billing.data.local.ReferenceIds
 import com.mamre.billing.data.local.SettingKeys
 import com.mamre.billing.data.local.TestDatabase
 import com.mamre.billing.data.local.World
+import com.mamre.billing.domain.export.XlsxCell
+import com.mamre.billing.domain.export.xlsxBytes
 import com.mamre.billing.domain.model.PaymentMode
 import com.mamre.billing.domain.worker.PaymentMethod
+import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -256,6 +262,47 @@ class ExportCoreTest {
         }
         val manifest = bundle.files.first { it.name == "manifest.txt" }.text
         for (name in tableFiles) assertTrue("rows.$name: 0" in manifest)
+    }
+
+    // ------------------------------------------------------------------ the Excel sheets
+
+    private fun ExportBundle.sheet(name: String): List<Map<String, XlsxCell>> =
+        sheets.single { it.name == name }.let { s -> s.rows.map { row -> s.header.zip(row).toMap() } }
+
+    @Test fun theExcelSheetsShowTheSameRowsInDollarsWithNamesAndPhoneTime() = runBlocking {
+        val w = fullWorld()
+        val bundle = ExportBuilder(w.db, w.clock, ZoneId.of("America/Chicago")).build()
+        assertEquals(EXCEL_SHEET_NAMES, bundle.sheets.map { it.name })
+        assertEquals(LocalDate.of(2026, 10, 4), bundle.day)
+        val bills = bundle.sheet("Bills")
+        assertEquals(count(w.db, "invoices"), bills.size)
+        assertEquals(count(w.db, "invoice_items"), bundle.sheet("Bill items").size)
+        assertEquals(count(w.db, "payments"), bundle.sheet("Payments").size)
+        assertEquals(count(w.db, "price_defaults") + count(w.db, "price_overrides"), bundle.sheet("Prices").size)
+        assertTrue(bills.all { it["Date"] == XlsxCell.Moment(LocalDateTime.of(2026, 10, 4, 5, 0)) }) // 10:00 UTC
+        val void = bills.single { it["Status"] == XlsxCell.Text("Void") }
+        assertEquals("a void bill adds nothing to the Total column", XlsxCell.Money(0), void["Total"])
+        assertEquals(XlsxCell.Money(260), void["Voided amount"])
+        val wheat = bundle.sheet("Purchases").first { it["Reversal reason"] == XlsxCell.Text("") }
+        assertEquals(XlsxCell.Quantity(BigDecimal("25000000").movePointLeft(6).stripTrailingZeros()), wheat["Quantity"])
+        assertEquals(XlsxCell.Text("kg"), wheat["Unit"])
+    }
+
+    @Test fun theExcelBalanceIsTheLedgerBalanceOfTheAdminArea() = runBlocking {
+        val w = fullWorld()
+        val row = ExportBuilder(w.db, w.clock).build().sheet("Customers").single()
+        // opening 12.34 + bill 16.80 - paid 5.00 - paid 3.00 - credit for one packet at 2.40; the void bill was a walk-in
+        assertEquals(XlsxCell.Money(1_234 + 1_680 - 500 - 300 - 240), row["Balance due"])
+    }
+
+    @Test fun noExcelSheetHoldsPasswordData() = runBlocking {
+        val w = fullWorld()
+        val bytes = xlsxBytes(ExportBuilder(w.db, w.clock).build().sheets)
+        val text = ZipInputStream(bytes.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { String(zip.readBytes(), Charsets.UTF_8) }.toList() }.joinToString()
+        assertTrue(text.contains("MAM-") && !text.contains("password", ignoreCase = true))
+        w.db.openHelper.readableDatabase.query("SELECT password_hash, password_salt FROM users").use {
+            while (it.moveToNext()) assertFalse(text.contains(it.getString(0)) || text.contains(it.getString(1)))
+        }
     }
 
     @Test fun exportingChangesNothingInTheDatabase() = runBlocking {

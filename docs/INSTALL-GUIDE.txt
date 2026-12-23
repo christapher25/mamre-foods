@@ -114,11 +114,19 @@ When someone else will use the phone, tap the small lock sign at the top of
 the Home screen. It logs you out. You can also do it in "Admin area", "More",
 "Settings", "Log out".
 Once a week, make a safety copy: tap "Admin area", then "More", then
-"Settings", then "Export data", then "Export and share".
+"Settings", then "Export data", then "Export and share". Send both files to
+Google Drive. One is an Excel file you can read. The other holds everything.
+
+The phone can also make a backup by itself, about once a day. It needs:
+- a Google account on the phone,
+- a screen lock on the phone (a code or a pattern),
+- Backup turned on in the phone's own settings (look for Google, Backup).
+Set these up on the first day. Still make the weekly copy: the app cannot
+see whether the phone's backup worked.
 
 10. THE RULES TO REMEMBER
 -------------------------
 NEVER UNINSTALL THE APP. Never clear its data. That deletes every bill,
-customer, price and payment, and they cannot be brought back.
+customer, price and payment on the phone. A backup may not have the newest.
 Updates are installed over the old app. See the page "How to update the app".
 Keep the paper with your username and password.

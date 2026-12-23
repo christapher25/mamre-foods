@@ -8,7 +8,11 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.mamre.billing.data.local.TestDatabase
 import com.mamre.billing.data.local.World
+import com.mamre.billing.domain.export.XlsxCell
+import com.mamre.billing.domain.export.XlsxSheet
 import java.io.File
+import java.time.LocalDate
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -58,33 +62,33 @@ class ExportShareTest {
             ExportFile("invoices.csv", "id\r\n"),
             ExportFile("manifest.txt", "data_version: 1\r\n"),
         ),
+        listOf(XlsxSheet("Bills", listOf("Bill no"), listOf(listOf(XlsxCell.Text("MAM-W1-0001"))))),
+        LocalDate.of(2026, 12, 22),
     )
 
-    @Test fun theWriterDeletesOldFilesFirstAndWritesExactlyTheBundle() {
+    private val names = listOf("mamre-2026-12-22.xlsx", "mamre-data-2026-12-22.zip")
+
+    private fun unzip(file: File): Map<String, ByteArray> = ZipFile(file).use { zip ->
+        zip.entries().asSequence().associate { it.name to zip.getInputStream(it).readBytes() }
+    }
+
+    @Test fun theWriterDeletesOldFilesFirstAndWritesTheExcelFileAndTheDataZip() {
         val dir = File(cache, ExportWriter.DIR).also { it.mkdirs() }
-        File(dir, "customers.csv").writeText("OLD CUSTOMER DATA")
+        File(dir, "mamre-2026-12-22.xlsx").writeText("OLD CUSTOMER DATA")
         File(dir, "stale.csv").writeText("stale")
         File(dir, "nested").mkdirs()
         File(dir, "nested/old.txt").writeText("old")
         val written = ExportWriter(cache).write(bundle())
-        assertEquals(listOf("customers.csv", "invoices.csv", "manifest.txt"), written.map { it.name })
-        assertEquals(setOf("customers.csv", "invoices.csv", "manifest.txt"), dir.list()!!.toSet()) // nothing old is left
-        for ((file, source) in written.zip(bundle().files)) assertEquals(File(dir, source.name), file)
+        assertEquals(names, written.map { it.name })
+        assertEquals(names.toSet(), dir.list()!!.toSet()) // nothing old is left
+        assertTrue(String(unzip(written[0]).getValue("xl/worksheets/sheet1.xml"), Charsets.UTF_8).contains("MAM-W1-0001"))
     }
 
-    @Test fun theBytesAreUtf8WithNoByteOrderMarkAndTheCrlfIsKept() {
-        val written = ExportWriter(cache).write(bundle())
-        val bytes = written.first().readBytes()
-        assertArrayEquals(bundle().files.first().text.toByteArray(Charsets.UTF_8), bytes)
-        assertFalse(bytes[0] == 0xEF.toByte())
-        assertTrue(String(bytes, Charsets.UTF_8).contains("\r\n"))
-    }
-
-    @Test fun anExportWithNothingToWriteStillClearsTheOldFiles() {
-        val dir = File(cache, ExportWriter.DIR).also { it.mkdirs() }
-        File(dir, "customers.csv").writeText("OLD")
-        ExportWriter(cache).write(ExportBundle(emptyList()))
-        assertEquals(0, dir.list()!!.size)
+    @Test fun theZipHoldsEveryFileAsUtf8WithNoByteOrderMarkAndTheCrlfIsKept() {
+        val zip = unzip(ExportWriter(cache).write(bundle())[1])
+        assertEquals(bundle().files.map { it.name }, zip.keys.toList())
+        for (file in bundle().files) assertArrayEquals(file.text.toByteArray(Charsets.UTF_8), zip.getValue(file.name))
+        assertFalse(zip.getValue("customers.csv")[0] == 0xEF.toByte())
     }
 
     private fun addressOf(file: File): Uri = Uri.parse("content://" + context.packageName + ".exports/exports/" + file.name)
@@ -93,14 +97,14 @@ class ExportShareTest {
         val files = ExportWriter(context.cacheDir).write(bundle())
         val intent = ExportShare.intent(context, files, ::addressOf)
         assertEquals(Intent.ACTION_SEND_MULTIPLE, intent.action)
-        assertEquals("text/*", intent.type)
+        assertEquals("*/*", intent.type)
         assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         @Suppress("DEPRECATION")
         val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)!!
         assertEquals(files.map { it.name }, uris.map { it.lastPathSegment })
         assertTrue(uris.all { it.scheme == "content" && it.authority == context.packageName + ".exports" })
         val clip: ClipData = intent.clipData!!
-        assertEquals(3, clip.itemCount) // the grant reaches every file, not only the first
+        assertEquals(2, clip.itemCount) // the grant reaches every file, not only the first
         assertEquals(uris, (0 until clip.itemCount).map { clip.getItemAt(it).uri })
     }
 
@@ -134,7 +138,8 @@ class ExportShareTest {
         assertTrue(vm.ui.value is ExportState.Idle)
         vm.export().join()
         val ready = vm.ui.value as ExportState.Ready
-        assertEquals(ExportTables.fileNames + ExportTables.MANIFEST, ready.files.map { it.name })
+        assertEquals(ExportTables.fileNames + ExportTables.MANIFEST, unzip(ready.files.single { it.extension == "zip" }).keys.toList())
+        assertEquals(1 + 1, ready.files.size) // and the Excel file
         assertTrue(ready.files.all { it.parentFile == File(cache, ExportWriter.DIR) && it.length() > 0 })
         vm.shareLaunched().join()
         assertTrue(vm.ui.value is ExportState.Idle)
@@ -151,8 +156,8 @@ class ExportShareTest {
         assertFalse(File(cache, ExportWriter.DIR).exists() && File(cache, ExportWriter.DIR).list()!!.isNotEmpty())
     }
 
-    @Test fun theWarningSaysThePlainTextFilesHoldCustomerData() {
-        assertTrue(EXPORT_WARNING.contains("plain text"))
+    @Test fun theWarningSaysTheFilesHaveNoPasswordAndHoldCustomerData() {
+        assertTrue(EXPORT_WARNING.contains("no password"))
         assertTrue(EXPORT_WARNING.contains("customer"))
         assertTrue(EXPORT_WARNING.contains("trust"))
     }

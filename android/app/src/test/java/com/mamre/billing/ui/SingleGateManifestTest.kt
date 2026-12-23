@@ -42,15 +42,20 @@ class SingleGateManifestTest {
         assertTrue("the cache exports folder and nothing else", Regex("""<cache-path\s+name="exports"\s+path="exports/"\s*/>""").containsMatchIn(paths))
     }
 
-    /** Doc 1 A-26: no cloud or device backup of the business data. allowBackup is false and the two rule files include nothing. */
-    @Test fun backupIsOffAndTheBackupRulesIncludeNothing() {
+    /** Doc 1 A-26 (owner decision 2 December 2026): the automatic backup copies the database only, and only when it is encrypted. */
+    @Test fun theBackupCopiesOnlyTheDatabaseAndOnlyEncrypted() {
         val m = read("src/main/AndroidManifest.xml")
-        assertTrue("allowBackup must be false", m.contains("android:allowBackup=\"false\""))
-        assertFalse("allowBackup must never be true", m.contains("android:allowBackup=\"true\""))
-        for (rules in listOf("src/main/res/xml/data_extraction_rules.xml", "src/main/res/xml/backup_rules.xml")) {
-            val text = read(rules).replace(Regex("(?s)<!--.*?-->"), "")
-            assertFalse("$rules includes something", text.contains("<include"))
-        }
+        assertTrue(m.contains("android:allowBackup=\"true\""))
+        assertTrue(m.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\"") && m.contains("android:fullBackupContent=\"@xml/backup_rules\""))
+        fun rules(path: String) = read(path).replace(Regex("(?s)<!--.*?-->"), "")
+        fun includes(text: String) = Regex("<include\\b[^>]*>").findAll(text).map { it.value }.toList()
+        val now = rules("src/main/res/xml/data_extraction_rules.xml")
+        assertTrue("no cloud copy without encryption", now.contains("<cloud-backup disableIfNoEncryptionCapabilities=\"true\">"))
+        assertEquals(List(2) { "<include domain=\"database\" path=\".\" />" }, includes(now)) // the cloud, and a move to a new phone
+        val android9 = rules("src/main/res/xml-v28/backup_rules.xml")
+        assertEquals(listOf("<include domain=\"database\" path=\".\" requireFlags=\"clientSideEncryption\" />"), includes(android9))
+        val android8 = rules("src/main/res/xml/backup_rules.xml")
+        assertEquals(listOf("<include domain=\"file\" path=\"nothing_is_backed_up/\" />"), includes(android8))
     }
 
     /** A1 items 4 and 5: the printer permissions are the only ones the main manifest may declare, and legacy BLUETOOTH stops at SDK 30. */
