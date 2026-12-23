@@ -13,8 +13,8 @@ object ReleaseManifestRules {
     private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
     /**
-     * Doc 1 A-26: the merged release manifest must say android:allowBackup="false" (missing counts as true, the Android default).
-     * Backup rule files that include something are caught by SingleGateManifestTest on our own rule files.
+     * Doc 1 A-26 (owner decision 2 December 2026): the automatic Google backup is on, and never without the two rule files. Without
+     * them Android would copy everything, encrypted or not. What the files say is pinned by SingleGateManifestTest.
      */
     fun backupProblems(manifestXml: String): List<String> {
         val factory = DocumentBuilderFactory.newInstance().apply {
@@ -22,11 +22,13 @@ object ReleaseManifestRules {
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         }
         val app = factory.newDocumentBuilder().parse(manifestXml.byteInputStream()).getElementsByTagName("application").item(0) as Element
-        return when (val v = app.getAttributeNS(ANDROID_NS, "allowBackup")) {
-            "false" -> emptyList()
-            "" -> listOf("android:allowBackup is missing, so backup is on")
-            else -> listOf("android:allowBackup=\"$v\" must be \"false\"")
-        }
+        val expected = mapOf(
+            "allowBackup" to "true",
+            "dataExtractionRules" to "@xml/data_extraction_rules",
+            "fullBackupContent" to "@xml/backup_rules",
+        )
+        return expected.filter { (name, value) -> app.getAttributeNS(ANDROID_NS, name) != value }
+            .map { (name, value) -> "android:$name must be \"$value\", not \"${app.getAttributeNS(ANDROID_NS, name)}\"" }
     }
 
     /** Permissions the release app must never hold (Doc 2 s6, N18; A1 item 5). Printing needs none of these. */

@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-// The export reminder (Doc 1 s11.1, A-26). Version 1 has no automatic backup: the Export is the Owner's only protection, so the
+// The export reminder (Doc 1 s11.1, A-26). The automatic Google backup may be off and the app cannot see it, so the
 // app shows when it was last prepared and nudges him when it has been a while. A constant, not a setting.
 
 /** How many days may pass after an export before the Sales Home reminds the Owner. */

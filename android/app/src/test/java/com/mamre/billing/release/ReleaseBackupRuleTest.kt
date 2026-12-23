@@ -2,17 +2,25 @@ package com.mamre.billing.release
 
 import com.mamre.build.ReleaseManifestRules
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Doc 1 A-26: the merged release manifest must switch backup off (ReleaseManifestRules.backupProblems, run by verifyReleaseComponents). */
+/** Doc 1 A-26: the release backs up, and only through our two rule files (ReleaseManifestRules.backupProblems, run by verifyReleaseComponents). */
 class ReleaseBackupRuleTest {
-    private fun manifest(attr: String) =
-        """<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application $attr><activity android:name="x"/></application></manifest>"""
+    private val on = "android:allowBackup=\"true\""
+    private val rules = "android:dataExtractionRules=\"@xml/data_extraction_rules\""
+    private val oldRules = "android:fullBackupContent=\"@xml/backup_rules\""
 
-    @Test fun allowBackupFalseIsClean() = assertEquals(emptyList<String>(), ReleaseManifestRules.backupProblems(manifest("""android:allowBackup="false"""")))
+    private fun problems(attrs: String) = ReleaseManifestRules.backupProblems(
+        """<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application $attrs><activity android:name="x"/></application></manifest>""",
+    ).size
 
-    @Test fun allowBackupTrueIsRejected() = assertTrue(ReleaseManifestRules.backupProblems(manifest("""android:allowBackup="true"""")).isNotEmpty())
+    @Test fun backupOnWithBothRuleFilesIsClean() = assertEquals(0, problems("$on $rules $oldRules"))
 
-    @Test fun aMissingAllowBackupIsRejectedBecauseTheAndroidDefaultIsOn() = assertTrue(ReleaseManifestRules.backupProblems(manifest("")).isNotEmpty())
+    @Test fun backupOffIsRejected() = assertEquals(1, problems("android:allowBackup=\"false\" $rules $oldRules"))
+
+    @Test fun aMissingRuleFileIsRejectedBecauseAndroidWouldCopyEverything() {
+        assertEquals(1, problems("$on $rules"))
+        assertEquals(1, problems("$on $oldRules"))
+        assertEquals(3, problems(""))
+    }
 }

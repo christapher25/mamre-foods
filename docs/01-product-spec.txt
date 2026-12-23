@@ -33,7 +33,7 @@ Mamre Foods is a small US-based food business. It makes half-cooked chapathi, pa
 | Where it runs | One Android handheld. No server, no network. All data is stored on the phone (A-24). | A server and database, the Android app, and a laptop. |
 | Who uses it | One phone with accounts: one admin account (the owner) and salesman accounts, each with a username and password (A-25, s2.2). | Owner on the laptop, salesmen on handhelds, each with a login. |
 | Included | Login with accounts (admin and salesmen). Sales area: bills, payments, returns, today's bills. Admin area: sales list and void, customers and balances, prices and price rules, material purchases, other expenses, production damage, returns list, settings. Bill printing. Export to files. | Laptop dashboard. Monthly dashboard and profit analytics. Costing screens. PDF and Excel reports. Sync between devices. Automatic backups. Import of the version 1 export. Month lock. |
-| Data safety | No automatic backup (A-26). Data is entered by hand and can be re-entered. | Server backups. |
+| Data safety | Android's own backup to the phone's Google account, encrypted (A-26), and the export. | Server backups. |
 
 ### 1.4 Non-goals for version 1
 
@@ -341,7 +341,7 @@ Expense entries are add-only. A mistake is corrected by a reversing entry with a
 
 Version 1 has no dashboards, charts or profit reports. The Admin area shows lists with search and filters: Sales (month, customer, status, Price changed), Customers with their month summary, Balances with ageing (under 30 days, 30 to 59 days, 60 days or more, by the age of each bill after payments are applied oldest first; an opening balance counts as 60 days or more; owner decision 6 November 2026), Returns and damage, and Purchases and other expenses.
 
-Export to files (Admin area): one CSV file per table (19 files: customers, customer types, products, prices, price overrides, bills, bill items, payments, returns, materials, recipe items, opening stock, purchases, expense categories, expenses, production damage, settings, users without any password data, change log) plus a manifest with the data version, export time and row counts. UTF-8, header row, UUIDs, money in cents. The Owner shares the files with the phone's share menu (mail, Drive, a cable). The files are plain text with customer data. There is no import in version 1; version 2 imports these files.
+Export to files (Admin area): one CSV file per table (19 files: customers, customer types, products, prices, price overrides, bills, bill items, payments, returns, materials, recipe items, opening stock, purchases, expense categories, expenses, production damage, settings, users without any password data, change log) plus a manifest with the data version, export time and row counts, all in one zip file; next to it an Excel file (.xlsx) for reading, with the sheets Bills, Bill items, Payments, Customers (with the balance due), Returns, Purchases, Expenses, Production damage and Prices, in dollars and the phone's time. A void bill counts as 0 in the totals. In the zip: UTF-8, header row, UUIDs, money in cents. The Owner shares the files with the phone's share menu (mail, Drive, a cable). The files have no password and hold customer data. There is no import in version 1; version 2 imports these files.
 
 The app records when an export was last prepared (when the files are written and the share sheet is opened; it cannot know whether the Owner finished sharing) and shows it on the Export screen and in Settings as Last export prepared. When at least one bill exists and the last export is missing, older than 7 days, or dated in the future, the Sales Home shows a quiet card with a button that opens the Export screen. There is no popup and nothing is blocked.
 
@@ -395,8 +395,8 @@ Each assumption stands until the owner changes it. An agent must not silently ch
 | A-23 | A walk-in follows the Retail price list and the Retail price-edit setting. |
 | A-24 | Version 1 is local-first: one handheld, no server, no network, all data on the device. |
 | A-25 | Version 1 has accounts (owner decision 6 November 2026, replacing the single-Owner PIN): one admin account (the Owner) and salesman accounts on the same phone, each with a username and password (s2.2). The admin uses both areas; a salesman uses the Sales area only. Log out (formerly Lock now) returns to the login screen at once. In the release app the screen is hidden from screenshots and from the recent-apps preview, so bills and balances are not shown there. |
-| A-26 | No automatic backups in version 1 (owner decision): data is entered by hand for the first two months and can be re-entered. Uninstalling the app deletes all its data. |
-| A-27 | Export to files is the only way data leaves the device. |
+| A-26 | Owner decision 2 December 2026 (replaces no automatic backups): Android's automatic backup copies the database to the phone's Google account, only when the phone can encrypt it (a screen lock). The app cannot see whether it ran, so the weekly export reminder stays. Uninstalling the app deletes the data on the phone. |
+| A-27 | Data leaves the device in two ways only: an export the Owner starts, and Android's encrypted backup (A-26). |
 | A-28 | Dashboards, the Costing screen and profit reports are version 2. Version 1 stores their inputs. |
 | A-29 | The name printed after 'Salesman' on bills and payment receipts is the display name of the account that made them (AC-4). |
 | A-30 | An update installs over the old app and keeps the data only if it is signed with the same key. The key is kept in two safe places. |

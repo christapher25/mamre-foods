@@ -120,8 +120,8 @@ fun HomeScreen(
 }
 
 /**
- * The quiet export reminder (Doc 1 s11.1, A-26): no popup, nothing blocked. Version 1 has no automatic backup, so the Export is the
- * Owner's only protection. "Open Export" is the one-tap switch to the Admin area, straight to the Export screen.
+ * The quiet export reminder (Doc 1 s11.1, A-26): no popup, nothing blocked. The app cannot see whether the automatic
+ * backup works, so the Export stays the copy the Owner can check. "Open Export" is the one-tap switch to the Admin area, straight to the Export screen.
  */
 @Composable
 private fun ExportReminderCard(due: ExportDue, onOpenExport: () -> Unit) {

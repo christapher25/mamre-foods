@@ -14,6 +14,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.AlertDialog
+import com.mamre.billing.print.ActivityHolder
 import com.mamre.billing.print.BluetoothPermissionGate
 import kotlinx.coroutines.CompletableDeferred
 import androidx.activity.ComponentActivity
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var appLock: AppLock
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var bluetoothGate: BluetoothPermissionGate
+    @Inject lateinit var screen: ActivityHolder
 
     private var permissionAnswer: CompletableDeferred<Boolean>? = null
     private val bluetoothLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -57,6 +59,11 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    override fun onDestroy() {
+        screen.clear(this)
+        super.onDestroy()
+    }
+
     override fun onStart() {
         super.onStart()
         // Back from the background: lock if the app was away for the set minutes or more.
@@ -65,6 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        screen.set(this)
         // Release only: FLAG_SECURE blanks the recent-apps preview and refuses screenshots (BuildConfig.SECURE_WINDOW).
         applyWindowSecurity(window, BuildConfig.SECURE_WINDOW)
         // Light theme only: dark icons on the light bars, even when the phone is in dark mode.

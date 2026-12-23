@@ -1,5 +1,6 @@
 package com.mamre.billing.print
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -15,20 +16,24 @@ import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
 import java.io.FileOutputStream
 
-/** A1 item 2c: the system print dialog. Last in the chain because it needs a tap. The 32 lines are drawn in monospace. */
-class AndroidPrintDriver(private val context: Context) : PrinterDriver {
+/**
+ * A1 item 2c: the system print dialog. Last in the chain because it needs a tap. The 32 lines are drawn in monospace.
+ * PrintManager.print throws unless its Context is an Activity, so the screen in front comes from [activity].
+ */
+class AndroidPrintDriver(private val context: Context, private val activity: () -> Activity?) : PrinterDriver {
     override val name = "android"
     override val rememberable = false
 
     override fun isAvailable(): Boolean = context.getSystemService(Context.PRINT_SERVICE) is PrintManager
 
     override suspend fun print(doc: PrintDocument): PrintResult {
-        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return PrintResult.Failed("No print service")
+        val screen = activity() ?: return PrintResult.Failed("No screen to print from")
+        val manager = screen.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return PrintResult.Failed("No print service")
         val attributes = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize("mamre58", "58 mm roll", PrintPage.widthMils(), PrintPage.heightMils(doc.lines.size)))
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
-        manager.print("Mamre bill", ReceiptAdapter(context, doc.lines), attributes)
+        manager.print("Mamre bill", ReceiptAdapter(screen, doc.lines), attributes)
         return PrintResult.Sent
     }
 }

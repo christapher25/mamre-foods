@@ -148,11 +148,11 @@ A release app starts with reference data only: the four customer types with thei
 
 ### 5.3 Export to files
 
-- Admin area, Export: writes 19 CSV files plus manifest.txt (data version, export time, row counts): customers, customer_types, products, prices, price_overrides, invoices, invoice_items, payments, returns, materials, recipe_items, opening_stock, purchases, expense_categories, expenses, production_damage, settings, users, change_log.
+- Admin area, Export: makes two files, mamre-DATE.xlsx (sheets for reading, written by domain/export/Xlsx.kt, no library) and mamre-data-DATE.zip. The zip holds 19 CSV files plus manifest.txt (data version, export time, row counts): customers, customer_types, products, prices, price_overrides, invoices, invoice_items, payments, returns, materials, recipe_items, opening_stock, purchases, expense_categories, expenses, production_damage, settings, users, change_log.
 - users.csv has id, username, display_name, role, active and created_at only: never the password hash, the salt, fail_count or locked_until.
-- UTF-8, header row, UUIDs, money in cents, quantities in milli-units, times in ISO 8601.
+- The CSV files: UTF-8, header row, UUIDs, money in cents, quantities in milli-units, times in ISO 8601.
 - Delivery is the Android share sheet only (ACTION_SEND_MULTIPLE through a FileProvider on cache/exports; no storage permission). Old export files are deleted before new ones are written. There is no folder picker in version 1.
-- The Export screen warns that the files are plain text with customer data.
+- The Export screen warns that the files have no password and hold customer data.
 - The settings row last_export_at (epoch milliseconds, UTC) is written by the RecordExport use case in one transaction when the files and the manifest are written and the share sheet is launched, with no change log entry. It is exported in settings.csv like any other setting. The 7 day reminder is a pure function of last_export_at, the bill count and the Clock; the 7 days are a constant, not a setting.
 - There is no import in version 1. Version 2 imports these files.
 
@@ -171,9 +171,9 @@ A release app starts with reference data only: the four customer types with thei
 - Screen privacy: the release app sets FLAG_SECURE on its window, so screenshots and the recent-apps preview do not show bills or balances. The debug build does not, so screenshots can be taken for review.
 - The admin changes their own password by giving the current one, and resets a salesman's password (typed twice). There is no recovery of the admin password in version 1: a forgotten admin password means clearing the app's data, which deletes everything (Doc 1 A-26).
 - The Sales and Admin areas are separate navigation graphs with a route guard. The guard and the area switch check the role: a salesman account cannot reach any Admin route, and the Admin tile and the Export card are hidden for it. Cost and profit data is not shown anywhere in version 1.
-- The release app requests no INTERNET permission and no storage permission, and the build fails if the merged release manifest has any extra screen or any exported component beyond the three allow-listed library entries. No data can leave the phone except through an export the Owner starts. Export files are plain text with customer data: share them only with people you trust.
+- The release app requests no INTERNET permission and no storage permission, and the build fails if the merged release manifest has any extra screen or any exported component beyond the three allow-listed library entries. No data can leave the phone except through an export the Owner starts and Android's encrypted backup. Export files have no password and hold customer data: share them only with people you trust.
 - The database is not encrypted beyond Android's own device encryption. Set a screen lock on the phone.
-- Android backups of the app are turned off, so nothing is copied to the cloud behind the Owner's back.
+- Android's automatic backup is on for the database only (Doc 1 A-26). The cloud copy is made only when the phone can encrypt it: disableIfNoEncryptionCapabilities on Android 12 and later, clientSideEncryption on Android 9 to 11, nothing on Android 8. The build fails if a rule file is missing from the release manifest.
 
 ==============================================================================
 ## 7. Printing Design

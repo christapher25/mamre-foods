@@ -33,7 +33,11 @@ import com.mamre.billing.domain.usecase.RecordPayment
 import com.mamre.billing.domain.usecase.RecordReturn
 import com.mamre.billing.print.AndroidPrintDriver
 import com.mamre.billing.print.BluetoothEscPosDriver
+import com.mamre.billing.print.ActivityHolder
 import com.mamre.billing.print.BluetoothPermissionGate
+import com.mamre.billing.print.NyxServiceDriver
+import com.mamre.billing.print.PaperWidthStore
+import com.mamre.billing.print.PrinterDrivers
 import com.mamre.billing.print.PrinterChain
 import com.mamre.billing.print.SunmiServiceDriver
 import com.mamre.billing.print.SettingsPrinterMethodStore
@@ -164,8 +168,26 @@ object AppModule {
     @Provides @Singleton
     fun bluetoothPermissionGate(@ApplicationContext context: Context) = BluetoothPermissionGate.forContext(context)
 
-    /** The real chain in every build (Doc 4 s5): Bluetooth ESC/POS, then the Android print dialog. */
     @Provides @Singleton
-    fun receiptPrinter(@ApplicationContext context: Context, gate: BluetoothPermissionGate, settings: SettingsRepository): ReceiptPrinter =
-        PrinterChain(listOf(SunmiServiceDriver(context), BluetoothEscPosDriver(context, gate), AndroidPrintDriver(context)), SettingsPrinterMethodStore(settings))
+    fun activityHolder() = ActivityHolder()
+
+    /** Every way of printing, in the order they are tried (Doc 4 s5): the makers' own services, Bluetooth ESC/POS, the Android print dialog. */
+    @Provides @Singleton
+    fun printerDrivers(
+        @ApplicationContext context: Context,
+        gate: BluetoothPermissionGate,
+        settings: SettingsRepository,
+        screen: ActivityHolder,
+    ): PrinterDrivers = PrinterDrivers(
+        listOf(
+            NyxServiceDriver(context) { PaperWidthStore(settings).get() },
+            SunmiServiceDriver(context),
+            BluetoothEscPosDriver(context, gate),
+            AndroidPrintDriver(context) { screen.get() },
+        ),
+    )
+
+    @Provides @Singleton
+    fun receiptPrinter(drivers: PrinterDrivers, settings: SettingsRepository): ReceiptPrinter =
+        PrinterChain(drivers.all, SettingsPrinterMethodStore(settings)) { drivers.lastProblem = it }
 }

@@ -1,5 +1,6 @@
 package com.mamre.billing.data.di
 
+import com.mamre.billing.BuildConfig
 import com.mamre.billing.data.demo.DemoSeeder
 import com.mamre.billing.data.startup.StartupTask
 import com.mamre.billing.ui.DataLabel
@@ -27,6 +28,6 @@ abstract class DemoBindings {
 object DemoProvides {
     @Provides @Singleton
     fun dataLabel(): DataLabel = object : DataLabel {
-        override val text: String = "DEMO DATA"
+        override val text: String = if (BuildConfig.DEMO_DATA) "DEMO DATA" else "TEST COPY"
     }
 }

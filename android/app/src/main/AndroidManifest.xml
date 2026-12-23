@@ -9,6 +9,7 @@
         android:maxSdkVersion="30" />
 
     <queries>
+        <package android:name="net.nyx.printerservice" />
         <package android:name="woyou.aidlservice.jiuiv5" />
         <package android:name="com.sunmi.printerhelper" />
         <package android:name="com.imin.printerservice" />
@@ -21,7 +22,7 @@
 
     <application
         android:name=".MamreApp"
-        android:allowBackup="false"
+        android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

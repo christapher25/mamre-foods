@@ -9,7 +9,8 @@ data class PrintDocument(val lines: List<String>)
 sealed interface PrintResult {
     data object Sent : PrintResult
 
-    data class Failed(val reason: String) : PrintResult
+    /** [needsPerson]: the printer was found but someone must act (paper out, cover open), so no other way of printing is tried. */
+    data class Failed(val reason: String, val needsPerson: Boolean = false) : PrintResult
 }
 
 /**
@@ -19,12 +20,14 @@ interface ReceiptPrinter {
     suspend fun print(doc: PrintDocument): PrintResult
 }
 
-/** Runs a print and turns a thrown I/O error into [PrintResult.Failed], so callers only branch on the result. */
+/** Runs a print and turns anything thrown into [PrintResult.Failed], so callers only branch on the result and a print never closes the app. */
 suspend fun ReceiptPrinter.printSafely(doc: PrintDocument): PrintResult =
     try {
         print(doc)
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
+        PrintResult.Failed(e.message ?: "Printer error")
+    } catch (e: RuntimeException) {
         PrintResult.Failed(e.message ?: "Printer error")
     }

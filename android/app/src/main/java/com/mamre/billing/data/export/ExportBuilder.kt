@@ -2,19 +2,25 @@ package com.mamre.billing.data.export
 
 import androidx.room.withTransaction
 import com.mamre.billing.data.local.MamreDatabase
+import com.mamre.billing.domain.export.XlsxSheet
 import com.mamre.billing.domain.export.csvDocument
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
-// Export to files (Doc 2 s5.3, Doc 1 s11.1): one CSV per table plus manifest.txt. This is the only way data leaves the phone, and it
+// Export to files (Doc 2 s5.3, Doc 1 s11.1): one CSV per table plus manifest.txt, and the sheets of the Excel file (ExcelSheets). It
 // only reads. Money is the stored cents and quantities the stored milli-units, as plain integers; dates are the stored ISO text;
 // the times that are stored as UTC epoch milliseconds are written as ISO 8601 UTC. Keys are the UUIDs the tables already use.
 
 /** One file of the export: its name and its text (UTF-8 when written). */
 data class ExportFile(val name: String, val text: String)
 
-/** Everything one export writes: the table files first, in the order of [ExportTables], then manifest.txt. */
-data class ExportBundle(val files: List<ExportFile>)
+/**
+ * Everything one export writes: the table files first, in the order of [ExportTables], then manifest.txt; and the sheets of the Excel
+ * file, read at the same moment. [day] is the day it was made, for the file names.
+ */
+data class ExportBundle(val files: List<ExportFile>, val sheets: List<XlsxSheet>, val day: LocalDate)
 
 /** The table files, by the name the Owner sees (a few differ from the SQL table name) and the stored-epoch columns to write as ISO times. */
 private class ExportTable(val file: String, val table: String, val timeColumns: Set<String> = emptySet(), val columns: String = "*")
@@ -55,7 +61,11 @@ object ExportTables {
  */
 fun isNeverExported(settingKey: String): Boolean = settingKey.startsWith("pin_")
 
-class ExportBuilder(private val db: MamreDatabase, private val clock: Clock = Clock.systemUTC()) {
+class ExportBuilder(
+    private val db: MamreDatabase,
+    private val clock: Clock = Clock.systemUTC(),
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) {
     /** Reads every table in ONE transaction, so the files and the manifest counts describe the same moment. */
     suspend fun build(): ExportBundle = db.withTransaction {
         val sqlite = db.openHelper.readableDatabase
@@ -75,8 +85,9 @@ class ExportBuilder(private val db: MamreDatabase, private val clock: Clock = Cl
             }
         }
         val version = sqlite.version
-        files.add(ExportFile(ExportTables.MANIFEST, manifest(version, clock.instant(), counts)))
-        ExportBundle(files)
+        val now = clock.instant()
+        files.add(ExportFile(ExportTables.MANIFEST, manifest(version, now, counts)))
+        ExportBundle(files, readExcelSheets(sqlite, zone), now.atZone(zone).toLocalDate())
     }
 
     private fun cell(type: Int, isTime: Boolean, cursor: android.database.Cursor, i: Int): String = when (type) {

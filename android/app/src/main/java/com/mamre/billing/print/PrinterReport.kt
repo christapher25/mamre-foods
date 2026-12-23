@@ -15,6 +15,8 @@ data class PrinterCheckInfo(
     val printerPackages: List<String>,
     val driverAvailability: List<Pair<String, Boolean>>,
     val savedMethod: String?,
+    val paperWidth: String = PaperWidth.MM_80.label,
+    val lastProblem: String? = null,
 )
 
 /** The report as plain text lines, in the order the brief names them. */
@@ -26,6 +28,8 @@ fun printerReportOf(info: PrinterCheckInfo): List<String> = buildList {
     add("Device: ${info.device}")
     add("Android: ${info.androidVersion} (SDK ${info.sdkLevel})")
     add("Saved printer method: ${info.savedMethod ?: "none yet"}")
+    add("Paper width: ${info.paperWidth}")
+    add("Last print problem: ${info.lastProblem ?: "none"}")
     add("Paired Bluetooth devices:")
     info.bluetoothNote?.let { add("  $it") }
     if (info.pairedDevices.isEmpty() && info.bluetoothNote == null) add("  none")
@@ -41,7 +45,7 @@ fun printerReportOf(info: PrinterCheckInfo): List<String> = buildList {
 }
 
 /** Package-name words the report looks for (A1 item 6). */
-val PRINTER_PACKAGE_WORDS = listOf("print", "printer", "pos", "sunmi", "imin", "telpo", "urovo", "senraise", "ciontek", "iposprinter")
+val PRINTER_PACKAGE_WORDS = listOf("print", "printer", "pos", "sunmi", "imin", "telpo", "urovo", "senraise", "ciontek", "iposprinter", "nyx")
 
 fun isPrinterPackage(name: String): Boolean = PRINTER_PACKAGE_WORDS.any { name.contains(it, ignoreCase = true) }
 

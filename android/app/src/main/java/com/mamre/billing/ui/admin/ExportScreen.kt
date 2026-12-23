@@ -34,7 +34,12 @@ import java.time.ZoneId
 import java.util.Locale
 
 // Admin > Settings > Export (Doc 2 s5.3, s6; Doc 1 A-27): writes the files to the cache folder and opens the Android share sheet.
-// The Owner is told first that the files are plain text with customer data.
+// The Owner is told first that the files have no password and hold customer data.
+
+/** The app cannot see whether the phone's backup is on or when it last ran, so the text says what is needed and promises nothing. */
+const val AUTOMATIC_BACKUP_TEXT =
+    "Android can also copy this app's data to the phone's Google account, about once a day, when the phone is idle and on Wi-Fi. " +
+        "It needs a Google account on the phone, a screen lock, and Backup turned on in the phone's settings."
 
 @Composable
 fun ExportScreen(onBack: () -> Unit, viewModel: ExportViewModel = hiltViewModel()) {
@@ -82,12 +87,16 @@ fun ExportContent(
                 Text(EXPORT_WARNING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             }
             Text(
-                "One file for each list (customers, bills, payments, returns, purchases, expenses and the rest) and a manifest with the row counts. " +
-                    "Money is in cents. The files stay on this phone until you choose where to send them.",
+                "Two files are made: an Excel file with your bills, payments, customers and balances, and a zip file with the complete data. " +
+                    "Keep both. They stay on this phone until you choose where to send them, for example Google Drive.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(lastExport, style = MaterialTheme.typography.titleMedium)
+            AppCard {
+                Text("Automatic backup", style = MaterialTheme.typography.titleMedium)
+                Text(AUTOMATIC_BACKUP_TEXT, style = MaterialTheme.typography.bodyMedium)
+            }
             (state as? ExportState.Failed)?.let { Text(it.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             shareProblem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             PrimaryButton(
